@@ -5,9 +5,11 @@ import { Alert, Animated, Modal, Pressable, ScrollView, Text, View } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppScreen from '~/components/AppScreen';
 import { useCurexa } from '~/providers/CurexaProvider';
+import { createAppointment } from '~/services/curexa';
 import { useAppTheme } from '~/theme/AppTheme';
 
 import UserStatusBar from '~/components/UserStatusBar';
+import AppointmentAvatar, { getDoctorAvatar, getPatientAvatar } from '~/components/curexa/AppointmentAvatar';
 import LogVitalsModal from '~/components/curexa/LogVitalsModal';
 import AddAllergyVaccineModal from '~/components/curexa/AddAllergyVaccineModal';
 import {
@@ -34,6 +36,7 @@ export default function CurexaOverviewScreen() {
     prescriptions,
     toggleDoseTaken,
     patients,
+    doctors,
     appointments,
     wards,
     departments,
@@ -50,6 +53,29 @@ export default function CurexaOverviewScreen() {
   } = useCurexa();
 
   const isPatient = portalMode === 'PATIENT';
+
+  const handleBookAppointment = async (newApt) => {
+    try {
+      const response = await createAppointment({
+        doctorId: newApt.doctorId,
+        date: newApt.date,
+        slot: { label: newApt.timeSlot },
+        time: newApt.timeSlot,
+        note: newApt.symptoms,
+        symptoms: newApt.symptoms,
+        consultType: newApt.consultType,
+        appointmentType: 'OPD',
+      });
+      addAppointmentLocally(response?.appointment || newApt);
+      return true;
+    } catch (error) {
+      Alert.alert(
+        'Booking failed',
+        error?.response?.data?.message || error?.message || 'Please try again.'
+      );
+      return false;
+    }
+  };
 
   // Hospital modal states
   const [showAddPatient, setShowAddPatient] = useState(false);
@@ -289,12 +315,14 @@ export default function CurexaOverviewScreen() {
 
               <View className={`mt-2.5 flex-row items-center justify-between rounded-[14px] p-3 ${palette.surfaceInset}`}>
                 <View className="flex-row items-center gap-2.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-[14px] bg-emerald-500/20">
-                    <Text className="text-[16px] font-extrabold text-emerald-700">
-                      {myNextAppointment.token || 'A-01'}
-                    </Text>
-                    <Text className="text-[8px] font-bold text-emerald-600 uppercase">Token</Text>
-                  </View>
+                  <AppointmentAvatar
+                    uri={getDoctorAvatar(myNextAppointment, doctors)}
+                    name={myNextAppointment.doctorName}
+                    fallback="DR"
+                    sizeClass="h-11 w-11 rounded-[14px]"
+                    containerClass="bg-emerald-500/20"
+                    textClass="text-[14px] font-extrabold text-emerald-700"
+                  />
                   <View>
                     <Text className={`text-[13px] font-bold ${palette.text}`}>{myNextAppointment.doctorName}</Text>
                     <Text className={`text-[10.5px] ${palette.textMuted}`}>
@@ -725,9 +753,14 @@ export default function CurexaOverviewScreen() {
                   className={`flex-row items-center justify-between rounded-[12px] p-2.5 ${palette.surfaceInset}`}
                 >
                   <View className="flex-row items-center gap-2">
-                    <View className="h-7 w-7 items-center justify-center rounded-full bg-sky-500/20">
-                      <Text className="text-[10px] font-bold text-sky-700">{apt.token || 'OPD'}</Text>
-                    </View>
+                    <AppointmentAvatar
+                      uri={getPatientAvatar(apt, patients)}
+                      name={apt.patientName}
+                      fallback="PT"
+                      sizeClass="h-8 w-8 rounded-full"
+                      containerClass="bg-sky-500/20"
+                      textClass="text-[11px] font-bold text-sky-700"
+                    />
                     <View>
                       <Text className={`text-[12px] font-bold ${palette.text}`}>{apt.patientName}</Text>
                       <Text className={`text-[10px] ${palette.textMuted}`}>
@@ -1057,7 +1090,8 @@ export default function CurexaOverviewScreen() {
         visible={showBookVisit}
         onClose={() => setShowBookVisit(false)}
         defaultPatientName={currentPatientProfile.displayName}
-        onSave={(newApt) => addAppointmentLocally(newApt)}
+        doctors={doctors}
+        onSave={handleBookAppointment}
       />
       <CreatePrescriptionModal
         visible={showRxModal}

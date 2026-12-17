@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, usePathname } from 'expo-router';
 import { createContext, useContext, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCurexa } from '~/providers/CurexaProvider';
 import { useAppTheme } from '~/theme/AppTheme';
 import { clearSession } from '~/utils/authStorage';
-import IosPortalSwitcherModal from './IosPortalSwitcherModal';
+
 import IosSignOutModal from './IosSignOutModal';
 
 const CurexaDrawerContext = createContext(null);
@@ -114,7 +114,7 @@ function CurexaDrawerModal({ visible, onClose }) {
   const insets = useSafeAreaInsets();
   const { palette } = useAppTheme();
   const { portalMode, currentPatientProfile } = useCurexa();
-  const [showSwitcher, setShowSwitcher] = useState(false);
+
   const [showSignOutModal, setShowSignOutModal] = useState(false);
 
   const isPatient = portalMode === 'PATIENT';
@@ -173,10 +173,8 @@ function CurexaDrawerModal({ visible, onClose }) {
               </Pressable>
             </View>
 
-            {/* Portal Switcher Banner */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setShowSwitcher(true)}
+            {/* Active Portal Banner (role-based, non-switchable) */}
+            <View
               className={`mx-3 mt-2 flex-row items-center justify-between rounded-[14px] p-2.5 ${
                 isPatient
                   ? 'bg-sky-500/15 border border-sky-500/30'
@@ -194,23 +192,20 @@ function CurexaDrawerModal({ visible, onClose }) {
                     {isPatient ? 'Patient Care Portal' : 'Hospital HMS Portal'}
                   </Text>
                   <Text className="text-[9px] font-medium text-emerald-600">
-                    Tap to switch workflow
+                    Active portal based on your role
                   </Text>
                 </View>
               </View>
-              <View className="flex-row items-center gap-1">
-                <View
-                  className={`rounded-full px-1.5 py-0.5 ${
-                    isPatient ? 'bg-sky-600' : 'bg-emerald-600'
-                  }`}
-                >
-                  <Text className="text-[8.5px] font-bold text-white">
-                    {isPatient ? 'PATIENT' : 'HMS'}
-                  </Text>
-                </View>
-                <Ionicons name="swap-vertical" size={14} color={isPatient ? '#0284c7' : '#059669'} />
+              <View
+                className={`rounded-full px-1.5 py-0.5 ${
+                  isPatient ? 'bg-sky-600' : 'bg-emerald-600'
+                }`}
+              >
+                <Text className="text-[8.5px] font-bold text-white">
+                  {isPatient ? 'PATIENT' : 'HMS'}
+                </Text>
               </View>
-            </TouchableOpacity>
+            </View>
 
             {/* Menu Sections List */}
             <ScrollView className="flex-1 px-3 py-2" showsVerticalScrollIndicator={false}>
@@ -279,12 +274,6 @@ function CurexaDrawerModal({ visible, onClose }) {
           </Animated.View>
         </View>
       </Modal>
-
-      {/* iOS Switcher Modal */}
-      <IosPortalSwitcherModal
-        visible={showSwitcher}
-        onClose={() => setShowSwitcher(false)}
-      />
 
       {/* iOS Sign Out Modal */}
       <IosSignOutModal

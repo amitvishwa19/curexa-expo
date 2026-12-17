@@ -13,22 +13,29 @@ import { getMessaging, getToken } from "@react-native-firebase/messaging";
 import { registerForPushNotificationsAsync } from "~/utils/notification";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
+import { useCurexa } from "../../providers/CurexaProvider";
 import { apiUrls } from "../../utils/api";
 import { saveSession } from "../../utils/authStorage";
 
+// Must be the OAuth "Web application" client (client_type 3) from the SAME
+// Google Cloud/Firebase project as google-services.json (project 129862934891).
+const GOOGLE_WEB_CLIENT_ID =
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+    "129862934891-rcllni8231ng8aqlu53fvg5vtnlihip1.apps.googleusercontent.com";
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
+
 export default function LoginScreen() {
     const router = useRouter();
+    const { refreshSession } = useCurexa();
     const [email, setEmail] = useState("tester@devlomatix.com");
     const [password, setPassword] = useState("password");
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
 
-    //webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '120757819823-iiq1pjeq9mpu8mom6vqvpi845pgb0dvs.apps.googleusercontent.com',
-
     useEffect(() => {
         GoogleSignin.configure({
-            webClientId:
-                "245235062421-rugl7hdlgdfqieia79tjeqar9m1j2tvf.apps.googleusercontent.com",
+            webClientId: GOOGLE_WEB_CLIENT_ID,
+            ...(GOOGLE_IOS_CLIENT_ID ? { iosClientId: GOOGLE_IOS_CLIENT_ID } : {}),
             offlineAccess: false,
         });
     }, []);
@@ -48,6 +55,7 @@ export default function LoginScreen() {
 
     const handleAuthSuccess = async (user, successMessage) => {
         await saveSession(user);
+        await refreshSession();
         Toast.show({
             type: "success",
             text1: "Success",
@@ -104,10 +112,12 @@ export default function LoginScreen() {
     const handleGoogleLogin = async () => {
         setGoogleLoading(true);
         try {
-            await GoogleSignin.hasPlayServices();
+            await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
             const userInfo = await GoogleSignin.signIn();
 
-            //console.log('user info',userInfo?.data?.user)
+            if (userInfo?.type === "cancelled") {
+                return;
+            }
 
             const user = userInfo?.data?.user;
 
@@ -147,7 +157,7 @@ export default function LoginScreen() {
                 });
             }
         } catch (error) {
-            console.error("Google Sign In error:", error);
+            console.error("Google Sign In error:", error?.code, error);
             if (error.code === statusCodes.SIGN_IN_CANCELLED) {
                 // user cancelled the login flow
                 return;
@@ -158,7 +168,7 @@ export default function LoginScreen() {
                 text2:
                     error?.response?.data?.message ||
                     error.message ||
-                    "Something went wrong. Please try again.",
+                    `Google sign-in failed (${error?.code || "unknown"})`,
             });
         } finally {
             setGoogleLoading(false);

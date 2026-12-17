@@ -1,6 +1,9 @@
 import api from '~/utils/axios';
 import { apiUrls } from '~/utils/api';
 
+// Real API is the default. Set EXPO_PUBLIC_USE_MOCKS=true to use demo data.
+const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === 'true';
+
 // Fallback Mock Data Providers (Indian Healthcare Context)
 export const MOCK_DATA = {
   patients: [
@@ -570,26 +573,66 @@ export async function deletePatient(id) {
 export async function getAppointments(params = {}) {
   try {
     const { data } = await api.get(apiUrls.curexaAppointment, { params });
-    if (data?.appointments && data.appointments.length > 0) return data;
-    return { status: 200, appointments: MOCK_DATA.appointments };
+    if (data?.appointments) return data;
+    return { status: 200, appointments: USE_MOCKS ? MOCK_DATA.appointments : [] };
   } catch (error) {
-    console.log('getAppointments fallback:', error?.message);
-    return { status: 200, appointments: MOCK_DATA.appointments };
+    if (USE_MOCKS) {
+      return { status: 200, appointments: MOCK_DATA.appointments };
+    }
+    throw error;
   }
 }
 
 export async function createAppointment(appointmentData) {
+  const { data } = await api.post(apiUrls.curexaAppointment, { data: appointmentData });
+  return data;
+}
+
+export async function getDoctors(params = {}) {
+  const { data } = await api.get(apiUrls.curexaDoctor, { params });
+  return data;
+}
+
+export async function getPatientProfile() {
+  const { data } = await api.get(apiUrls.recordProfile);
+  return data;
+}
+
+export async function updatePatientProfile(profileData) {
+  const { data } = await api.post(apiUrls.recordProfile, { data: profileData });
+  return data;
+}
+
+export async function getFamilyMembers() {
+  const { data } = await api.get(apiUrls.recordMembers);
+  return data;
+}
+
+export async function addFamilyMember(memberData) {
+  const { data } = await api.post(apiUrls.recordMembers, { data: memberData });
+  return data;
+}
+
+export async function getPrescriptions() {
+  const { data } = await api.get(apiUrls.recordPrescriptions);
+  return data;
+}
+
+export async function getHealthRecords() {
+  const { data } = await api.get(apiUrls.healthRecords);
+  return data;
+}
+
+export async function getTelemedicineToken(payload) {
+  const { data } = await api.post(apiUrls.telemedicineToken, payload);
+  return data;
+}
+
+export async function logout() {
   try {
-    const { data } = await api.post(apiUrls.curexaAppointment, { data: appointmentData });
-    return data;
+    await api.post(apiUrls.logout);
   } catch (error) {
-    const newApt = {
-      id: `apt-${Date.now()}`,
-      token: `A-0${Math.floor(5 + Math.random() * 20)}`,
-      status: 'SCHEDULED',
-      ...appointmentData,
-    };
-    return { status: 200, appointment: newApt, message: 'Appointment booked successfully' };
+    // best effort
   }
 }
 

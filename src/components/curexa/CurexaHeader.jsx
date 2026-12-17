@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Pressable, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCurexa } from '~/providers/CurexaProvider';
 import { useAppTheme } from '~/theme/AppTheme';
 import { useCurexaDrawer } from './CurexaDrawer';
-import IosPortalSwitcherModal from './IosPortalSwitcherModal';
 
 export default function CurexaHeader({
   title,
@@ -18,7 +17,6 @@ export default function CurexaHeader({
   const insets = useSafeAreaInsets();
   const { palette } = useAppTheme();
   const { portalMode } = useCurexa();
-  const [showSwitcher, setShowSwitcher] = useState(false);
 
   const isHospital = portalMode === 'HOSPITAL';
 
@@ -71,33 +69,6 @@ export default function CurexaHeader({
 
     return (
       <View className="flex-row items-center gap-1.5">
-        {/* Switcher Pill Shortcut */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => setShowSwitcher(true)}
-          className={`flex-row items-center gap-1 rounded-[10px] px-2 py-1 ${
-            isHospital ? 'bg-emerald-500/15' : 'bg-sky-500/15'
-          }`}
-        >
-          <Ionicons
-            name={isHospital ? 'business-outline' : 'person-outline'}
-            size={13}
-            color={isHospital ? '#059669' : '#0284c7'}
-          />
-          <Text
-            className={`text-[10px] font-bold ${
-              isHospital ? 'text-emerald-700' : 'text-sky-700'
-            }`}
-          >
-            {isHospital ? 'HMS' : 'PATIENT'}
-          </Text>
-          <Ionicons
-            name="chevron-down"
-            size={11}
-            color={isHospital ? '#059669' : '#0284c7'}
-          />
-        </TouchableOpacity>
-
         {/* Hub Button */}
         <Pressable
           onPress={openDrawer}
@@ -130,11 +101,7 @@ export default function CurexaHeader({
               />
             </Pressable>
 
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setShowSwitcher(true)}
-              className="flex-1"
-            >
+            <View className="flex-1">
               <View className="flex-row items-center gap-1.5">
                 <Text className={`text-[14.5px] font-bold ${palette.text}`} numberOfLines={1}>
                   {defaultTitle}
@@ -152,16 +119,11 @@ export default function CurexaHeader({
                     {isHospital ? 'HMS' : 'PATIENT'}
                   </Text>
                 </View>
-                <Ionicons
-                  name="chevron-down"
-                  size={12}
-                  color={palette.textMutedColor}
-                />
               </View>
               <Text className={`text-[10.5px] ${palette.textMuted}`} numberOfLines={1}>
                 {defaultSubtitle}
               </Text>
-            </TouchableOpacity>
+            </View>
           </View>
 
           {/* Right Action */}
@@ -169,11 +131,6 @@ export default function CurexaHeader({
         </View>
       </View>
 
-      {/* iOS Portal Switcher Modal */}
-      <IosPortalSwitcherModal
-        visible={showSwitcher}
-        onClose={() => setShowSwitcher(false)}
-      />
     </>
   );
 }

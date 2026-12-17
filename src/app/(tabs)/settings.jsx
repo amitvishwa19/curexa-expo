@@ -1,28 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Animated, Pressable, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import AppScreen from '~/components/AppScreen';
 import { useCurexa } from '~/providers/CurexaProvider';
 import { useAppTheme } from '~/theme/AppTheme';
 import { clearSession } from '~/utils/authStorage';
 import UserStatusBar from '~/components/UserStatusBar';
-import IosPortalSwitcherModal from '~/components/curexa/IosPortalSwitcherModal';
 import IosSignOutModal from '~/components/curexa/IosSignOutModal';
 
 export default function CurexaSettingsScreen() {
   const router = useRouter();
   const { palette } = useAppTheme();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const [showPortalModal, setShowPortalModal] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const {
     hospitalInfo,
     portalMode,
-    setPortalMode,
+    userRole,
     currentPatientProfile,
-    showDummyData,
-    setShowDummyData,
   } = useCurexa();
 
   // Settings Toggles
@@ -45,49 +41,36 @@ export default function CurexaSettingsScreen() {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
       >
-        {/* App Mode Switcher (Hospital / Clinic vs. Patient Care) */}
+        {/* Active Role & Portal (auto-selected from account role) */}
         <View className={`mb-2.5 rounded-[16px] p-3 shadow-sm border border-emerald-500/30 ${palette.surface}`}>
           <View className="flex-row items-center justify-between mb-2">
             <View>
               <Text className="text-[11px] font-bold uppercase tracking-[1px] text-emerald-600">
-                APP PURPOSE & ROLE MODE
+                ACTIVE ROLE & PORTAL
               </Text>
               <Text className={`text-[14px] font-bold ${palette.text}`}>
                 {isHospitalMode ? '🏥 Clinic / Hospital Management' : '👤 Patient Care Portal'}
               </Text>
             </View>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setShowPortalModal(true)}
-              className="rounded-full bg-emerald-500/20 px-2.5 py-1 flex-row items-center gap-1"
-            >
+            <View className="rounded-full bg-emerald-500/20 px-2.5 py-1">
               <Text className="text-[9.5px] font-bold text-emerald-700">
                 {isHospitalMode ? 'STAFF / CLINIC' : 'PATIENT'}
               </Text>
-              <Ionicons name="swap-vertical" size={11} color="#059669" />
-            </TouchableOpacity>
+            </View>
           </View>
 
-          <Text className={`text-[11px] mb-3 leading-4 ${palette.textMuted}`}>
+          <Text className={`text-[11px] leading-4 ${palette.textMuted}`}>
             {isHospitalMode
               ? 'Configured for doctors, nurses, and hospital administration. Full access to inpatient wards, OPD queues, electronic health records, pharmacy, and billing.'
               : 'Configured for patients & families. Streamlined access to book OPD slots, view electronic prescriptions, download lab reports, and launch virtual video consultations.'}
           </Text>
 
-          {/* iOS Trigger Button & Segmented Switcher */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setShowPortalModal(true)}
-            className="flex-row items-center justify-between rounded-[12px] bg-emerald-600 p-2.5 shadow-sm"
-          >
-            <View className="flex-row items-center gap-2">
-              <Ionicons name="sparkles" size={16} color="#ffffff" />
-              <Text className="text-[12px] font-bold text-white">
-                Switch Portal Experience (iOS Sheet)
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={15} color="#ffffff" />
-          </TouchableOpacity>
+          <View className={`mt-2 flex-row items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 ${palette.surfaceInset}`}>
+            <Ionicons name="shield-checkmark-outline" size={12} color="#059669" />
+            <Text className={`text-[10px] font-medium ${palette.textMuted}`}>
+              Portal is set automatically from your account role{userRole ? ` (${userRole})` : ''}.
+            </Text>
+          </View>
         </View>
 
         {/* Hospital Profile Banner */}
@@ -223,40 +206,6 @@ export default function CurexaSettingsScreen() {
                 </View>
               </View>
             </View>
-
-            {/* Developer & Demo Data (Stored in Expo SecureStore) */}
-            <View className={`mb-2.5 rounded-[16px] p-3 border border-amber-500/30 ${palette.surface}`}>
-              <View className="flex-row items-center justify-between mb-1.5">
-                <View className="flex-row items-center gap-2">
-                  <View className="h-7 w-7 items-center justify-center rounded-[8px] bg-amber-500/15">
-                    <Ionicons name="code-slash-outline" size={15} color="#d97706" />
-                  </View>
-                  <View>
-                    <View className="flex-row items-center gap-1.5">
-                      <Text className="text-[10px] font-bold uppercase tracking-[0.8px] text-amber-600">
-                        DEVELOPER SETTING
-                      </Text>
-                      <View className="rounded-full bg-amber-500/20 px-1.5 py-0.2">
-                        <Text className="text-[8.5px] font-bold text-amber-700">SECURE</Text>
-                      </View>
-                    </View>
-                    <Text className={`text-[13px] font-bold ${palette.text}`}>
-                      Show Dummy Data (Dev)
-                    </Text>
-                  </View>
-                </View>
-                <Switch
-                  value={showDummyData}
-                  onValueChange={(val) => setShowDummyData(val)}
-                  trackColor={{ false: '#767577', true: '#d97706' }}
-                />
-              </View>
-              <Text className={`text-[10.5px] leading-4 ${palette.textMuted}`}>
-                {showDummyData
-                  ? 'Active: Loading simulated vitals history, mock e-prescriptions, vaccines, and family dependents. Persisted in Expo SecureStore.'
-                  : 'Disabled: Demo records cleared for live patient testing and clean state EMR sync. Persisted in Expo SecureStore.'}
-              </Text>
-            </View>
           </>
         )}
 
@@ -381,12 +330,6 @@ export default function CurexaSettingsScreen() {
           <Text className="text-[12px] font-bold text-red-500">Sign Out of Curexa</Text>
         </Pressable>
       </Animated.ScrollView>
-
-      {/* iOS Portal Switcher Modal */}
-      <IosPortalSwitcherModal
-        visible={showPortalModal}
-        onClose={() => setShowPortalModal(false)}
-      />
 
       {/* iOS Sign Out Confirmation Modal */}
       <IosSignOutModal

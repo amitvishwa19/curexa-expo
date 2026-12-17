@@ -40,6 +40,12 @@ export default function AppSplashScreen() {
 
     const timer = setTimeout(async () => {
       try {
+        const session = await getSession();
+        if (session?.isLoggedIn) {
+          router.replace('/(tabs)');
+          return;
+        }
+
         const mode = await AsyncStorage.getItem('devlomatix.curexa_portal_mode');
         router.replace(mode === 'PATIENT' ? '/(misc)/onboarding-patient' : '/(misc)/onboarding-hospital');
       } catch {

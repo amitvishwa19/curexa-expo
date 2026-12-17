@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -23,6 +24,11 @@ export default function IosSignOutModal({ visible, onClose }) {
   const handleSignOut = async () => {
     try {
       setLoading(true);
+      try {
+        await GoogleSignin.signOut();
+      } catch (googleError) {
+        console.warn('Google sign-out skipped:', googleError?.message || googleError);
+      }
       await clearSession();
       onClose();
       Toast.show({

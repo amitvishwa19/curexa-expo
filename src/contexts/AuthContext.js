@@ -28,7 +28,9 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     GoogleSignin.configure({
-      webClientId: "245235062421-rugl7hdlgdfqieia79tjeqar9m1j2tvf.apps.googleusercontent.com",
+      webClientId:
+        process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+        "129862934891-rcllni8231ng8aqlu53fvg5vtnlihip1.apps.googleusercontent.com",
       offlineAccess: false,
     });
     getDeviceTocken();

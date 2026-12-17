@@ -1,23 +1,62 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import AppScreen from '~/components/AppScreen';
 import CurexaHeader from '~/components/curexa/CurexaHeader';
 import { useCurexa } from '~/providers/CurexaProvider';
+import { getTelemedicineToken } from '~/services/curexa';
 import { useAppTheme } from '~/theme/AppTheme';
 
 export default function CurexaTelemedicineScreen() {
   const router = useRouter();
+  const { appointmentId } = useLocalSearchParams();
   const { palette } = useAppTheme();
-  const { portalMode, currentPatientProfile } = useCurexa();
+  const { portalMode, currentPatientProfile, appointments } = useCurexa();
 
   const isPatient = portalMode === 'PATIENT';
 
+  const activeAppointment =
+    appointments?.find((apt) => apt.id === appointmentId) ||
+    appointments?.find(
+      (apt) => apt.status !== 'COMPLETED' && apt.status !== 'CANCELLED'
+    ) ||
+    appointments?.[0];
+
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
-  const [callDuration, setCallDuration] = useState('08:42');
+  const [callDuration, setCallDuration] = useState('00:00');
   const [clinicalNotes, setClinicalNotes] = useState('');
+  const [roomSession, setRoomSession] = useState(null);
+  const [roomError, setRoomError] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadRoom() {
+      if (!activeAppointment?.id) return;
+      try {
+        const data = await getTelemedicineToken({ appointmentId: activeAppointment.id });
+        if (mounted) setRoomSession(data);
+      } catch (error) {
+        if (mounted) {
+          setRoomError(
+            error?.response?.data?.message || error?.message || 'Unable to prepare video room'
+          );
+        }
+      }
+    }
+
+    loadRoom();
+
+    return () => {
+      mounted = false;
+    };
+  }, [activeAppointment?.id]);
+
+  const doctorDisplayName = activeAppointment?.doctorName || 'Consulting Doctor';
+  const patientDisplayName =
+    activeAppointment?.patientName || currentPatientProfile?.displayName || 'Patient';
 
   return (
     <AppScreen>
@@ -52,9 +91,11 @@ export default function CurexaTelemedicineScreen() {
                   <Ionicons name="medkit" size={36} color="#38bdf8" />
                 </View>
                 <Text className="text-[14px] font-bold text-white">
-                  {isPatient ? 'Dr. Rajesh Sharma, MD (Cardiology)' : 'Deepika Joshi (Patient)'}
+                  {isPatient ? doctorDisplayName : patientDisplayName}
                 </Text>
-                <Text className="text-[11px] text-emerald-400 font-mono mt-0.5">HD 1080p • 60 FPS Connected</Text>
+                <Text className="text-[11px] text-emerald-400 font-mono mt-0.5">
+                  {roomSession ? 'Room ready • Waiting to join' : roomError ? roomError : 'Preparing secure room...'}
+                </Text>
               </View>
             )}
           </View>
@@ -137,8 +178,10 @@ export default function CurexaTelemedicineScreen() {
           </Text>
           <View className="flex-row items-center justify-between">
             <View>
-              <Text className={`text-[13px] font-bold ${palette.text}`}>Deepika Joshi</Text>
-              <Text className={`text-[10px] ${palette.textMuted}`}>Age 38 • Female • Blood Group: O+</Text>
+              <Text className={`text-[13px] font-bold ${palette.text}`}>{patientDisplayName}</Text>
+              <Text className={`text-[10px] ${palette.textMuted}`}>
+                {currentPatientProfile?.gender || 'Patient'} • Blood Group: {currentPatientProfile?.bloodGroup || 'N/A'}
+              </Text>
             </View>
             <View className="rounded-[8px] bg-sky-500/15 px-2.5 py-1">
               <Text className="text-[10px] font-bold text-sky-700">Token OPD-04</Text>

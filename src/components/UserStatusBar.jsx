@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, Text, View } from 'react-native';
 import { useCurexaDrawer } from '~/components/curexa/CurexaDrawer';
-import IosPortalSwitcherModal from '~/components/curexa/IosPortalSwitcherModal';
 import { useNotificationStore } from '~/contexts/NotificationStore';
 import { useCurexa } from '~/providers/CurexaProvider';
 import { useAppTheme } from '~/theme/AppTheme';
@@ -15,7 +14,6 @@ export default function UserStatusBar({ scrollY, showDrawerButton = true, rightA
   const { portalMode, currentPatientProfile, hospitalInfo, loggedInUser } = useCurexa();
   const { unreadCount } = useNotificationStore();
   const [user, setUser] = useState(null);
-  const [showSwitcherModal, setShowSwitcherModal] = useState(false);
 
   let openDrawer = () => { };
   try {
@@ -189,12 +187,6 @@ export default function UserStatusBar({ scrollY, showDrawerButton = true, rightA
           </Pressable>
         </View>
       </Animated.View>
-
-      {/* iOS Portal Switcher Sheet Modal */}
-      <IosPortalSwitcherModal
-        visible={showSwitcherModal}
-        onClose={() => setShowSwitcherModal(false)}
-      />
     </>
   );
 }

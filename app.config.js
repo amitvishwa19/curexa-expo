@@ -4,7 +4,7 @@ module.exports = ({ config }) => {
     process.env.EAS_BUILD_PROFILE === 'development';
 
   const name = isDev ? 'Curexa (Dev)' : 'Curexa';
-  const packageName = 'com.devlomatixsolutions.curexa';
+  const packageName = config.android?.package || 'com.devlomatix.curexa';
   const scheme = isDev ? 'curexa-dev' : 'curexa';
 
   return {
@@ -13,7 +13,7 @@ module.exports = ({ config }) => {
     scheme,
     ios: {
       ...config.ios,
-      bundleIdentifier: packageName,
+      bundleIdentifier: config.ios?.bundleIdentifier || packageName,
     },
     android: {
       ...config.android,
@@ -21,3 +21,4 @@ module.exports = ({ config }) => {
     },
   };
 };
+

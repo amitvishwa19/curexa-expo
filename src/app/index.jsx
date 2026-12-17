@@ -13,6 +13,12 @@ export default function AppEntryGate() {
   useEffect(() => {
     async function determineInitialRoute() {
       try {
+        const session = await getSession();
+        if (session?.isLoggedIn) {
+          setTargetRoute('/(tabs)');
+          return;
+        }
+
         const mode = await AsyncStorage.getItem('devlomatix.curexa_portal_mode');
         setTargetRoute(mode === 'PATIENT' ? '/(misc)/onboarding-patient' : '/(misc)/onboarding-hospital');
       } catch (e) {

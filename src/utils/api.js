@@ -14,6 +14,15 @@ export const apiUrls = {
   googleLogin: baseApi + "/auth/login/google", // POST
   userfromtoken: baseApi + "/auth/userfromtoken", // POST
   userFromId: baseApi + "/auth/user", // POST
+  refresh: baseApi + "/auth/refresh", // POST
+  logout: baseApi + "/auth/logout", // POST
+
+  // Patient records & consultation
+  recordProfile: baseApi + "/record/profile", // GET/POST
+  recordMembers: baseApi + "/record/member", // GET/POST
+  recordPrescriptions: baseApi + "/record/prescription", // GET
+  healthRecords: baseApi + "/record", // GET
+  telemedicineToken: baseApi + "/telemedicine/token", // POST
 
   // Payment (Razorpay)
   razorpayOrder: baseApi + "/payment/razorpay", // POST
@@ -33,6 +42,7 @@ export const apiUrls = {
   // Curexa HMS & Clinical Suite
   curexaBaseApi: baseApi,
   curexaPatient: baseApi + "/patient",
+  curexaDoctor: baseApi + "/doctor",
   curexaAppointment: baseApi + "/appointment",
   curexaBed: baseApi + "/bed",
   curexaPharmacy: baseApi + "/pharmacy",

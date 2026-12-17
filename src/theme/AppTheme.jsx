@@ -5,7 +5,7 @@ import { useColorScheme } from '~/components/useColorScheme';
 import { pageBackground, pageBackgroundDark } from '~/utils/constants';
 
 
-const THEME_STORAGE_KEY = 'devlomatix.theme-mode';
+const THEME_STORAGE_KEY = 'devlomatix.theme-preference';
 
 
 
@@ -17,7 +17,7 @@ const AppThemeContext = createContext(null);
 
 export function AppThemeProvider({ children }) {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState(systemScheme === 'dark' ? 'dark' : 'light');
+  const [explicitMode, setExplicitMode] = useState(null);
   const [isThemeReady, setIsThemeReady] = useState(false);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function AppThemeProvider({ children }) {
         const storedMode = await AsyncStorage.getItem(THEME_STORAGE_KEY);
 
         if (storedMode === 'light' || storedMode === 'dark') {
-          setThemeMode(storedMode);
+          setExplicitMode(storedMode);
         }
       } finally {
         setIsThemeReady(true);
@@ -36,13 +36,21 @@ export function AppThemeProvider({ children }) {
     hydrateTheme();
   }, []);
 
-  useEffect(() => {
-    if (!isThemeReady) {
-      return;
-    }
+  const setThemeMode = (nextMode) => {
+    const resolved = typeof nextMode === 'function'
+      ? nextMode(explicitMode ?? (systemScheme === 'dark' ? 'dark' : 'light'))
+      : nextMode;
 
-    AsyncStorage.setItem(THEME_STORAGE_KEY, themeMode);
-  }, [isThemeReady, themeMode]);
+    if (resolved === 'light' || resolved === 'dark') {
+      setExplicitMode(resolved);
+      AsyncStorage.setItem(THEME_STORAGE_KEY, resolved);
+    } else {
+      setExplicitMode(null);
+      AsyncStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  };
+
+  const themeMode = explicitMode ?? (systemScheme === 'dark' ? 'dark' : 'light');
 
   const value = useMemo(
     () => ({

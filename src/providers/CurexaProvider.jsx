@@ -1,23 +1,26 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   getAppointments,
   getBeds,
   getBillingInvoices,
   getDepartmentsAndDoctors,
+  getDoctors,
+  getFamilyMembers,
   getLaboratoryOrders,
+  getPatientProfile,
   getPatients,
   getPharmacyData,
+  getPrescriptions,
   MOCK_TELEMETRY_BEDS,
   MOCK_HANDOVERS,
   MOCK_ON_CALL_DOCTORS,
   MOCK_WHATSAPP_LOGS,
 } from '~/services/curexa';
 import { getSession } from '~/utils/authStorage';
+import { portalModeForRole } from '~/utils/roles';
 
 const CurexaContext = createContext(null);
-const DUMMY_DATA_STORAGE_KEY = 'devlomatix.curexa.show_dummy_data';
 
 export const SEED_PATIENT_PROFILE = {
   id: 'p-1',
@@ -156,8 +159,7 @@ export const SEED_PRESCRIPTIONS = [
 
 export function CurexaProvider({ children }) {
   const [loading, setLoading] = useState(false);
-  const [portalMode, setPortalModeState] = useState('HOSPITAL'); // 'HOSPITAL' | 'PATIENT'
-  const [showDummyData, setShowDummyDataState] = useState(true);
+  const [portalModeState, setPortalModeState] = useState('HOSPITAL'); // 'HOSPITAL' | 'PATIENT'
 
   const [hospitalInfo, setHospitalInfo] = useState({
     name: 'Curexa Super Specialty Hospital',
@@ -174,6 +176,7 @@ export function CurexaProvider({ children }) {
   const [labOrders, setLabOrders] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [doctors, setDoctors] = useState([]);
 
   // Advanced modules state
   const [telemetryBeds, setTelemetryBeds] = useState(MOCK_TELEMETRY_BEDS);
@@ -187,6 +190,11 @@ export function CurexaProvider({ children }) {
 
   const [loggedInUser, setLoggedInUser] = useState(null);
 
+  // Portal is derived from the authenticated user's role so patients always
+  // get the patient portal and hospital staff always get the hospital portal.
+  const rolePortalMode = loggedInUser ? portalModeForRole(loggedInUser) : null;
+  const portalMode = rolePortalMode || portalModeState;
+
   // Patient Profile for Patient Portal
   const [currentPatientProfile, setCurrentPatientProfile] = useState(SEED_PATIENT_PROFILE);
   const [familyMembers, setFamilyMembers] = useState(SEED_FAMILY_MEMBERS);
@@ -195,35 +203,6 @@ export function CurexaProvider({ children }) {
   const [patientAllergies, setPatientAllergies] = useState(SEED_PATIENT_ALLERGIES);
   const [patientVaccines, setPatientVaccines] = useState(SEED_PATIENT_VACCINES);
   const [prescriptions, setPrescriptions] = useState(SEED_PRESCRIPTIONS);
-
-  const setShowDummyData = async (val) => {
-    setShowDummyDataState(val);
-    try {
-      await SecureStore.setItemAsync(DUMMY_DATA_STORAGE_KEY, val ? 'true' : 'false');
-    } catch (e) {
-      console.log('Error writing showDummyData to SecureStore:', e);
-    }
-
-    if (val) {
-      // Restore seed data
-      setPatientVitalsHistory(SEED_PATIENT_VITALS_HISTORY);
-      setPatientAllergies(SEED_PATIENT_ALLERGIES);
-      setPatientVaccines(SEED_PATIENT_VACCINES);
-      setPrescriptions(SEED_PRESCRIPTIONS);
-      setFamilyMembers(SEED_FAMILY_MEMBERS);
-      if (!loggedInUser) {
-        setCurrentPatientProfile(SEED_PATIENT_PROFILE);
-      }
-    } else {
-      // Clean state for real patient inputs
-      setPatientVitalsHistory([]);
-      setPatientAllergies([]);
-      setPatientVaccines([]);
-      setPrescriptions([]);
-      const name = loggedInUser?.displayName || loggedInUser?.name || (loggedInUser?.email ? loggedInUser.email.split('@')[0] : 'Self');
-      setFamilyMembers([{ id: 'dep-0', name, relation: 'Primary Patient', uhid: loggedInUser?.uhid || 'CUX-889102', age: loggedInUser?.age || 28, bloodGroup: loggedInUser?.bloodGroup || 'O+' }]);
-    }
-  };
 
   const refreshSession = useCallback(async () => {
     try {
@@ -259,13 +238,87 @@ export function CurexaProvider({ children }) {
         setAppointments((prev) =>
           prev.map((a, idx) => (idx === 0 ? { ...a, patientName: name } : a))
         );
+
+        try {
+          const profileRes = await getPatientProfile();
+          const profile = profileRes?.profile;
+          if (profile) {
+            setCurrentPatientProfile((prev) => ({
+              ...prev,
+              gender: profile.gender || profile.sex || prev.gender,
+              bloodGroup: profile.bloodGroup || prev.bloodGroup,
+              phone: profile.contact || prev.phone,
+              vitals: {
+                ...prev.vitals,
+                weight: profile.weight ? `${profile.weight} kg` : prev.vitals.weight,
+                height: profile.height ? `${profile.height} cm` : prev.vitals.height,
+                waist: profile.waist ? `${profile.waist} cm` : prev.vitals.waist,
+              },
+            }));
+          }
+        } catch (e) {
+          // profile may not be filled yet
+        }
+
+        try {
+          const rxRes = await getPrescriptions();
+          const list = rxRes?.prescriptions;
+          if (Array.isArray(list) && list.length > 0) {
+            setPrescriptions(
+              list.map((rx) => ({
+                id: rx.id,
+                patientName: name,
+                doctorName: rx.doctor?.displayName || 'Doctor',
+                specialty: rx.doctor?.profile?.info?.specialty || 'General',
+                diagnosis: rx.diagnosis || '',
+                prescribedAt: (rx.prescribedDate || rx.createdAt || '').split('T')[0],
+                status: rx.status,
+                medicines: (rx.items || []).map((item) => ({
+                  name: item.medicineName,
+                  dosage: item.dosage,
+                  duration: item.duration,
+                  timing: item.instructions || item.frequency,
+                })),
+              }))
+            );
+          }
+        } catch (e) {
+          // keep seeded prescriptions as fallback
+        }
+
+        try {
+          const memberRes = await getFamilyMembers();
+          const members = memberRes?.members;
+          if (Array.isArray(members)) {
+            setFamilyMembers([
+              {
+                id: 'dep-0',
+                name: `Self (${name})`,
+                relation: 'Primary Patient',
+                uhid: uhidCode,
+                age: u.age || '',
+                bloodGroup: u.bloodGroup || '',
+              },
+              ...members.map((m) => ({
+                id: m.id,
+                name: m.name,
+                relation: m.relation || 'Family',
+                uhid: `CUX-${String(m.id).slice(-6).toUpperCase()}`,
+                age: m.dob ? new Date().getFullYear() - new Date(m.dob).getFullYear() : '',
+                bloodGroup: m.bloodGroup || '',
+              })),
+            ]);
+          }
+        } catch (e) {
+          // keep seeded family members as fallback
+        }
       }
     } catch (e) {
       console.log('Error hydrating user session:', e);
     }
   }, []);
 
-  // Hydrate portal mode, user session, and dummy data setting from SecureStore
+  // Hydrate portal mode and user session
   useEffect(() => {
     async function hydrateInitial() {
       try {
@@ -277,29 +330,16 @@ export function CurexaProvider({ children }) {
         // ignore
       }
 
-      try {
-        const storedDummy = await SecureStore.getItemAsync(DUMMY_DATA_STORAGE_KEY);
-        if (storedDummy !== null) {
-          const isEnabled = storedDummy === 'true';
-          setShowDummyDataState(isEnabled);
-          if (!isEnabled) {
-            setPatientVitalsHistory([]);
-            setPatientAllergies([]);
-            setPatientVaccines([]);
-            setPrescriptions([]);
-            setFamilyMembers([{ id: 'dep-0', name: 'Self', relation: 'Primary Patient', uhid: 'CUX-889102', age: 28, bloodGroup: 'O+' }]);
-          }
-        }
-      } catch (e) {
-        console.log('Error reading dummy data setting from SecureStore:', e);
-      }
-
       await refreshSession();
     }
     hydrateInitial();
   }, [refreshSession]);
 
   const setPortalMode = async (newMode) => {
+    const allowedMode = portalModeForRole(loggedInUser);
+    if (loggedInUser && allowedMode && newMode !== allowedMode) {
+      return;
+    }
     setPortalModeState(newMode);
     try {
       await AsyncStorage.setItem('devlomatix.curexa_portal_mode', newMode);
@@ -394,34 +434,44 @@ export function CurexaProvider({ children }) {
 
   const loadAllData = useCallback(async () => {
     setLoading(true);
-    try {
-      const [pRes, aRes, bRes, mRes, lRes, iRes, dRes] = await Promise.all([
-        getPatients(),
-        getAppointments(),
-        getBeds(),
-        getPharmacyData(),
-        getLaboratoryOrders(),
-        getBillingInvoices(),
-        getDepartmentsAndDoctors(),
-      ]);
+    const results = await Promise.allSettled([
+      getPatients(),
+      getAppointments(),
+      getBeds(),
+      getPharmacyData(),
+      getLaboratoryOrders(),
+      getBillingInvoices(),
+      getDepartmentsAndDoctors(),
+      getDoctors(),
+    ]);
 
-      if (pRes?.patients) setPatients(pRes.patients);
-      if (aRes?.appointments) setAppointments(aRes.appointments);
-      if (bRes?.wards) setWards(bRes.wards);
-      if (mRes?.medicines) setMedicines(mRes.medicines);
-      if (lRes?.orders) setLabOrders(lRes.orders);
-      if (iRes?.invoices) setInvoices(iRes.invoices);
-      if (dRes?.departments) setDepartments(dRes.departments);
-    } catch (err) {
-      console.error('Error loading Curexa data:', err);
-    } finally {
-      setLoading(false);
-    }
+    const [pRes, aRes, bRes, mRes, lRes, iRes, dRes, docRes] = results.map((r) =>
+      r.status === 'fulfilled' ? r.value : null
+    );
+
+    results.forEach((r, idx) => {
+      if (r.status === 'rejected') {
+        console.error(`Error loading Curexa resource #${idx}:`, r.reason?.message || r.reason);
+      }
+    });
+
+    if (pRes?.patients) setPatients(pRes.patients);
+    if (aRes?.appointments) setAppointments(aRes.appointments);
+    if (bRes?.wards) setWards(bRes.wards);
+    if (mRes?.medicines) setMedicines(mRes.medicines);
+    if (lRes?.orders) setLabOrders(lRes.orders);
+    if (iRes?.invoices) setInvoices(iRes.invoices);
+    if (dRes?.departments) setDepartments(dRes.departments);
+    if (docRes?.doctors) setDoctors(docRes.doctors);
+
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
+    if (loggedInUser) {
+      loadAllData();
+    }
+  }, [loggedInUser, loadAllData]);
 
   const viewPatientDetails = (patient) => {
     setSelectedPatient(patient);
@@ -462,6 +512,8 @@ export function CurexaProvider({ children }) {
     loading,
     portalMode,
     setPortalMode,
+    userRole: loggedInUser?.role || null,
+    canSwitchPortal: false,
     hospitalInfo,
     selectedDepartment,
     setSelectedDepartment,
@@ -479,6 +531,8 @@ export function CurexaProvider({ children }) {
     setInvoices,
     departments,
     setDepartments,
+    doctors,
+    setDoctors,
     telemetryBeds,
     setTelemetryBeds,
     handovers,
@@ -526,8 +580,6 @@ export function CurexaProvider({ children }) {
     addHandoverLocally,
     addWhatsappLogLocally,
     updateTelemetryBedLocally,
-    showDummyData,
-    setShowDummyData,
   };
 
   return <CurexaContext.Provider value={value}>{children}</CurexaContext.Provider>;
